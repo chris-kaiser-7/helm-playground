@@ -1,0 +1,304 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  annotations:
+    deployment.kubernetes.io/revision: "1"
+    meta.helm.sh/release-name: discourse-test
+    meta.helm.sh/release-namespace: playground
+  creationTimestamp: "2025-08-08T01:25:27Z"
+  generation: 1
+  labels:
+    app.kubernetes.io/instance: discourse-test
+    app.kubernetes.io/managed-by: Helm
+    app.kubernetes.io/name: discourse
+    app.kubernetes.io/version: 3.4.7
+    helm.sh/chart: discourse-16.0.6
+  name: discourse-test
+  namespace: playground
+  resourceVersion: "30233565"
+  uid: 3097489b-0822-4556-b7c0-9f1422d8a189
+spec:
+  progressDeadlineSeconds: 600
+  replicas: 1
+  revisionHistoryLimit: 10
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: discourse-test
+      app.kubernetes.io/name: discourse
+  strategy:
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 25%
+    type: RollingUpdate
+  template:
+    metadata:
+      annotations:
+        checksum/config: 27f8c7e991dfc55525e33d5c25d12ca61350f58c215e5b13cafbb6e495f5b365
+        checksum/secrets-database: 01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b
+        checksum/secrets-discourse: da8fbedf6ab16ef66cdacb8df0ca2c24ff7b85718ee117d15a3eafc7562d6b96
+        checksum/secrets-redis: 01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b
+      creationTimestamp: null
+      labels:
+        app.kubernetes.io/instance: discourse-test
+        app.kubernetes.io/managed-by: Helm
+        app.kubernetes.io/name: discourse
+        app.kubernetes.io/version: 3.4.7
+        helm.sh/chart: discourse-16.0.6
+    spec:
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+          - podAffinityTerm:
+              labelSelector:
+                matchLabels:
+                  app.kubernetes.io/instance: discourse-test
+                  app.kubernetes.io/name: discourse
+              topologyKey: kubernetes.io/hostname
+            weight: 1
+      automountServiceAccountToken: false
+      containers:
+      - env:
+        - name: BITNAMI_DEBUG
+          value: "false"
+        - name: DISCOURSE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: discourse-password
+              name: discourse-test-discourse
+        - name: DISCOURSE_PORT_NUMBER
+          value: "8080"
+        - name: DISCOURSE_EXTERNAL_HTTP_PORT_NUMBER
+          value: "80"
+        - name: DISCOURSE_DATABASE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: password
+              name: discourse-test-postgresql
+        - name: POSTGRESQL_CLIENT_CREATE_DATABASE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: password
+              name: discourse-test-postgresql
+        - name: POSTGRESQL_CLIENT_POSTGRES_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: postgres-password
+              name: discourse-test-postgresql
+        - name: DISCOURSE_REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: redis-password
+              name: discourse-test-redis
+        envFrom:
+        - configMapRef:
+            name: discourse-test
+        image: docker.io/bitnami/discourse:3.4.7-debian-12-r18
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          failureThreshold: 6
+          initialDelaySeconds: 500
+          periodSeconds: 10
+          successThreshold: 1
+          tcpSocket:
+            port: http
+          timeoutSeconds: 5
+        name: discourse
+        ports:
+        - containerPort: 8080
+          name: http
+          protocol: TCP
+        readinessProbe:
+          failureThreshold: 6
+          httpGet:
+            path: /srv/status
+            port: http
+            scheme: HTTP
+          initialDelaySeconds: 180
+          periodSeconds: 10
+          successThreshold: 1
+          timeoutSeconds: 5
+        resources:
+          limits:
+            cpu: "6"
+            ephemeral-storage: 2Gi
+            memory: 12Gi
+          requests:
+            cpu: "1"
+            ephemeral-storage: 50Mi
+            memory: 3Gi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            add:
+            - CHOWN
+            - SYS_CHROOT
+            - FOWNER
+            - SETGID
+            - SETUID
+            - DAC_OVERRIDE
+            drop:
+            - ALL
+          privileged: false
+          readOnlyRootFilesystem: false
+          runAsNonRoot: false
+          seccompProfile:
+            type: RuntimeDefault
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /bitnami/discourse
+          name: discourse-data
+          subPath: discourse
+      - args:
+        - /opt/bitnami/scripts/discourse-sidekiq/run.sh
+        command:
+        - /opt/bitnami/scripts/discourse/entrypoint.sh
+        env:
+        - name: BITNAMI_DEBUG
+          value: "false"
+        - name: DISCOURSE_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: discourse-password
+              name: discourse-test-discourse
+        - name: DISCOURSE_POSTGRESQL_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: password
+              name: discourse-test-postgresql
+        - name: REDIS_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              key: redis-password
+              name: discourse-test-redis
+        envFrom:
+        - configMapRef:
+            name: discourse-test
+        image: docker.io/bitnami/discourse:3.4.7-debian-12-r18
+        imagePullPolicy: IfNotPresent
+        livenessProbe:
+          exec:
+            command:
+            - /bin/sh
+            - -c
+            - pgrep -f ^sidekiq
+          failureThreshold: 6
+          initialDelaySeconds: 500
+          periodSeconds: 10
+          successThreshold: 1
+          timeoutSeconds: 5
+        name: sidekiq
+        readinessProbe:
+          exec:
+            command:
+            - /bin/sh
+            - -c
+            - pgrep -f ^sidekiq
+          failureThreshold: 6
+          initialDelaySeconds: 30
+          periodSeconds: 10
+          successThreshold: 1
+          timeoutSeconds: 5
+        resources:
+          limits:
+            cpu: 750m
+            ephemeral-storage: 2Gi
+            memory: 768Mi
+          requests:
+            cpu: 500m
+            ephemeral-storage: 50Mi
+            memory: 512Mi
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            add:
+            - CHOWN
+            - SYS_CHROOT
+            - FOWNER
+            - SETGID
+            - SETUID
+            - DAC_OVERRIDE
+            drop:
+            - ALL
+          privileged: false
+          readOnlyRootFilesystem: false
+          runAsNonRoot: false
+          seccompProfile:
+            type: RuntimeDefault
+        terminationMessagePath: /dev/termination-log
+        terminationMessagePolicy: File
+        volumeMounts:
+        - mountPath: /bitnami/discourse
+          name: discourse-data
+          subPath: discourse
+      dnsPolicy: ClusterFirst
+      restartPolicy: Always
+      schedulerName: default-scheduler
+      securityContext:
+        fsGroupChangePolicy: Always
+      serviceAccount: discourse-test
+      serviceAccountName: discourse-test
+      terminationGracePeriodSeconds: 30
+      volumes:
+      - name: discourse-data
+        persistentVolumeClaim:
+          claimName: discourse-test
+status:
+  conditions:
+  - lastTransitionTime: "2025-08-08T01:25:28Z"
+    lastUpdateTime: "2025-08-08T01:25:28Z"
+    message: Deployment does not have minimum availability.
+    reason: MinimumReplicasUnavailable
+    status: "False"
+    type: Available
+  - lastTransitionTime: "2025-08-08T01:25:28Z"
+    lastUpdateTime: "2025-08-08T01:25:28Z"
+    message: 'pods "discourse-test-5877c95dc6-" is forbidden: unable to validate against
+      any security context constraint: [provider "anyuid": Forbidden: not usable by
+      user or serviceaccount, provider "avalanchego-scc": Forbidden: not usable by
+      user or serviceaccount, provider restricted-v2: .containers[0].capabilities.add:
+      Invalid value: "CHOWN": capability may not be added, provider restricted-v2:
+      .containers[0].capabilities.add: Invalid value: "SYS_CHROOT": capability may
+      not be added, provider restricted-v2: .containers[0].capabilities.add: Invalid
+      value: "FOWNER": capability may not be added, provider restricted-v2: .containers[0].capabilities.add:
+      Invalid value: "SETGID": capability may not be added, provider restricted-v2:
+      .containers[0].capabilities.add: Invalid value: "SETUID": capability may not
+      be added, provider restricted-v2: .containers[0].capabilities.add: Invalid value:
+      "DAC_OVERRIDE": capability may not be added, provider restricted-v2: .containers[1].capabilities.add:
+      Invalid value: "CHOWN": capability may not be added, provider restricted-v2:
+      .containers[1].capabilities.add: Invalid value: "SYS_CHROOT": capability may
+      not be added, provider restricted-v2: .containers[1].capabilities.add: Invalid
+      value: "FOWNER": capability may not be added, provider restricted-v2: .containers[1].capabilities.add:
+      Invalid value: "SETGID": capability may not be added, provider restricted-v2:
+      .containers[1].capabilities.add: Invalid value: "SETUID": capability may not
+      be added, provider restricted-v2: .containers[1].capabilities.add: Invalid value:
+      "DAC_OVERRIDE": capability may not be added, provider "restricted": Forbidden:
+      not usable by user or serviceaccount, provider "nonroot-v2": Forbidden: not
+      usable by user or serviceaccount, provider "nonroot": Forbidden: not usable
+      by user or serviceaccount, provider "hostmount-anyuid": Forbidden: not usable
+      by user or serviceaccount, provider "machine-api-termination-handler": Forbidden:
+      not usable by user or serviceaccount, provider "hostnetwork-v2": Forbidden:
+      not usable by user or serviceaccount, provider "hostnetwork": Forbidden: not
+      usable by user or serviceaccount, provider "hostaccess": Forbidden: not usable
+      by user or serviceaccount, provider "rook-ceph": Forbidden: not usable by user
+      or serviceaccount, provider "rook-cluster-external-ceph-cluster": Forbidden:
+      not usable by user or serviceaccount, provider "nvidia-driver": Forbidden: not
+      usable by user or serviceaccount, provider "nvidia-node-status-exporter": Forbidden:
+      not usable by user or serviceaccount, provider "nvidia-operator-validator":
+      Forbidden: not usable by user or serviceaccount, provider "nvidia-dcgm-exporter":
+      Forbidden: not usable by user or serviceaccount, provider "node-exporter": Forbidden:
+      not usable by user or serviceaccount, provider "rook-ceph-csi": Forbidden: not
+      usable by user or serviceaccount, provider "nvidia-dcgm": Forbidden: not usable
+      by user or serviceaccount, provider "privileged": Forbidden: not usable by user
+      or serviceaccount]'
+    reason: FailedCreate
+    status: "True"
+    type: ReplicaFailure
+  - lastTransitionTime: "2025-08-08T01:35:29Z"
+    lastUpdateTime: "2025-08-08T01:35:29Z"
+    message: ReplicaSet "discourse-test-5877c95dc6" has timed out progressing.
+    reason: ProgressDeadlineExceeded
+    status: "False"
+    type: Progressing
+  observedGeneration: 1
+  unavailableReplicas: 1
